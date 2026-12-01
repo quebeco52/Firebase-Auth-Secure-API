@@ -1,6 +1,7 @@
 import {
   GithubAuthProvider,
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
   getAuth,
   signInWithPopup,
@@ -13,6 +14,8 @@ const Login = () => {
   const [user, setUser] = useState();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
 
   const auth = getAuth(app);
   const googleProvider = new GoogleAuthProvider();
@@ -50,8 +53,26 @@ const Login = () => {
       });
   };
 
+  const getAuthErrorMessage = (errorCode) => {
+    switch (errorCode) {
+      case "auth/invalid-credential":
+      case "auth/wrong-password":
+      case "auth/user-not-found":
+        return "Incorrect email or password.";
+      case "auth/email-already-in-use":
+        return "An account with this email already exists.";
+      case "auth/weak-password":
+        return "Password is too short. Use at least 6 characters.";
+      case "auth/invalid-email":
+        return "Please enter a valid email address.";
+      default:
+        return "Something went wrong. Please try again.";
+    }
+  };
+
+
   const doLogin = async (email, password) => {
-    // setLoading(true);
+    setError("");
     try {
       const result = await signInWithEmailAndPassword(auth, email, password);
       const loggedInUser = result.user;
@@ -59,7 +80,8 @@ const Login = () => {
       localStorage.setItem("token", token);
       setUser(loggedInUser);
     } catch (err) {
-      console.log(err);
+      console.log("Firebase error code:", err.code);
+      setError(getAuthErrorMessage(err.code));
     }
   };
 
@@ -67,11 +89,31 @@ const Login = () => {
     event.preventDefault();
 
     if (!email || !password) {
-      console.log("Please provide both email and password.");
+      setError("Please provide both email and password.");
       return;
     }
 
     await doLogin(email, password);
+  };
+
+  const handleRegister = async () => {
+    setError("");
+
+    if (!email || !password) {
+      setError("Please provide both email and password.");
+      return;
+    }
+
+    try {
+      const result = await createUserWithEmailAndPassword(auth, email, password);
+      const loggedInUser = result.user;
+      const token = await loggedInUser.getIdToken();
+      localStorage.setItem("token", token);
+      setUser(loggedInUser);
+    } catch (err) {
+      console.log("Firebase error code:", err.code);
+      setError(getAuthErrorMessage(err.code));
+    }
   };
 
   const handleSignOut = async () => {
@@ -146,8 +188,12 @@ const Login = () => {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <button type="submit">Email and Password Login</button>
+            <button type="submit">Log in</button>
+            <button type="button" onClick={handleRegister}>
+              Register
+            </button>
           </form>
+          {error && <p style={{ color: "red" }}>{error}</p>}
         </div>
       )}
       {user && (
